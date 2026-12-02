@@ -263,3 +263,48 @@ FROM (
     GROUP BY p.id_jucator, p.nume
 ) t
 WHERE loc = 1;
+CREATE VIEW v_i_jocuri_pe_jucator AS
+SELECT p.nume             AS `Nume`,
+       v.id_joc           AS `Id Joc`,
+       v.tip_joc          AS `Tip Joc`,
+       v.data_inceput_joc AS `Data_inceput_joc`,
+       v.data_sfarsit_joc AS `Data_sfarsit_joc`,
+       CASE WHEN v.invingator = p.id_jucator THEN 'da' ELSE 'nu' END AS `Castigator`
+FROM jucatori p
+JOIN v_participari v ON v.id_jucator = p.id_jucator
+ORDER BY p.nume, v.data_inceput_joc;
+
+
+CREATE VIEW v_j_cel_mai_bun_pe_varsta AS
+SELECT categorie AS `Categorie varsta`, nume AS `Jucator`, varsta AS `Varsta`,
+       jocuri_castigate AS `Jocuri castigate`, partide_castigate AS `Partide castigate`
+FROM (
+    SELECT c.*,
+           RANK() OVER (PARTITION BY c.categorie
+                        ORDER BY c.jocuri_castigate DESC, c.partide_castigate DESC) AS loc
+    FROM (
+        SELECT p.id_jucator, p.nume,
+               TIMESTAMPDIFF(YEAR, p.data_nasterii, CURDATE()) AS varsta,
+               CASE
+                   WHEN TIMESTAMPDIFF(YEAR, p.data_nasterii, CURDATE()) < 10  THEN '<10'
+                   WHEN TIMESTAMPDIFF(YEAR, p.data_nasterii, CURDATE()) < 18  THEN '10-18'
+                   WHEN TIMESTAMPDIFF(YEAR, p.data_nasterii, CURDATE()) < 40  THEN '18-40'
+                   WHEN TIMESTAMPDIFF(YEAR, p.data_nasterii, CURDATE()) <= 50 THEN '40-50'
+                   ELSE '>50'
+               END AS categorie,
+               CASE
+                   WHEN TIMESTAMPDIFF(YEAR, p.data_nasterii, CURDATE()) < 10  THEN 1
+                   WHEN TIMESTAMPDIFF(YEAR, p.data_nasterii, CURDATE()) < 18  THEN 2
+                   WHEN TIMESTAMPDIFF(YEAR, p.data_nasterii, CURDATE()) < 40  THEN 3
+                   WHEN TIMESTAMPDIFF(YEAR, p.data_nasterii, CURDATE()) <= 50 THEN 4
+                   ELSE 5
+               END AS ordine,
+               SUM(CASE WHEN v.invingator = p.id_jucator THEN 1 ELSE 0 END) AS jocuri_castigate,
+               SUM(v.partide_castigate) AS partide_castigate
+        FROM jucatori p
+        JOIN v_participari v ON v.id_jucator = p.id_jucator
+        GROUP BY p.id_jucator, p.nume, p.data_nasterii
+    ) c
+) r
+WHERE loc = 1 AND jocuri_castigate > 0
+ORDER BY ordine, nume;
