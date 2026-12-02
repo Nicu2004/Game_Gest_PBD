@@ -154,3 +154,85 @@ BEGIN
         SET NEW.data_sfarsit_joc = COALESCE(NEW.data_sfarsit_joc, NOW());
     END IF;
 END 
+
+CREATE PROCEDURE creeaza_joc(IN p_tip_joc    VARCHAR(20),
+                             IN p_nume1      VARCHAR(30),
+                             IN p_nume2      VARCHAR(30),
+                             IN p_nr_partide INT)
+BEGIN
+    DECLARE v_jucator1 INT UNSIGNED;
+    DECLARE v_jucator2 INT UNSIGNED;
+    DECLARE v_id_joc   INT UNSIGNED;
+
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+
+    IF p_nr_partide IS NULL OR p_nr_partide < 1 OR p_nr_partide > 100 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Numarul de partide trebuie sa fie intre 1 si 100';
+    END IF;
+    IF MOD(p_nr_partide, 2) = 0 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Numarul de partide trebuie sa fie impar';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM tipuri_joc WHERE tip_joc = p_tip_joc) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Tipul de joc nu exista';
+    END IF;
+
+    SET v_jucator1 = (SELECT id_jucator FROM jucatori WHERE nume = p_nume1);
+    SET v_jucator2 = (SELECT id_jucator FROM jucatori WHERE nume = p_nume2);
+
+    IF v_jucator1 IS NULL THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Jucatorul 1 nu exista';
+    END IF;
+    IF v_jucator2 IS NULL THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Jucatorul 2 nu exista';
+    END IF;
+    IF v_jucator1 = v_jucator2 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Un joc se joaca intre doi jucatori diferiti';
+    END IF;
+
+    START TRANSACTION;
+       
+        SELECT COALESCE(MAX(id_joc), 0) + 1 INTO v_id_joc FROM jocuri FOR UPDATE;
+
+        INSERT INTO jocuri (id_joc, tip_joc, jucator1, jucator2, nr_partide,
+                            nr_partide_jucate, data_inceput_joc, data_sfarsit_joc,
+                            scor_jucator1, scor_jucator2, invingator)
+        VALUES (v_id_joc, p_tip_joc, v_jucator1, v_jucator2, p_nr_partide,
+                0, NOW(), NULL, 0, 0, NULL);
+    COMMIT;
+
+    SELECT v_id_joc AS id_joc;
+END |
+
+CREATE VIEW v_participari AS
+SELECT id_joc, tip_joc, jucator1 AS id_jucator, scor_jucator1 AS partide_castigate,
+       data_inceput_joc, data_sfarsit_joc, invingator
+FROM jocuri
+UNION ALL
+SELECT id_joc, tip_joc, jucator2 AS id_jucator, scor_jucator2 AS partide_castigate,
+       data_inceput_joc, data_sfarsit_joc, invingator
+FROM jocuri;
+
+
+CREATE VIEW v_f_jocuri_2010 AS
+SELECT j.id_joc                AS `Id Joc`,
+       j.tip_joc               AS `Tip Joc`,
+       j.nr_partide            AS `Nr. Partide`,
+       j.data_inceput_joc      AS `Data Inceput_joc`,
+       j.data_sfarsit_joc      AS `Data Sfarsit_joc`,
+       ROUND(TIMESTAMPDIFF(MINUTE, j.data_inceput_joc, j.data_sfarsit_joc) / 60, 2)
+                               AS `Durata Joc (ore)`,
+       COALESCE(w.nume, 'egalitate') AS `Invingator`
+FROM jocuri j
+LEFT JOIN jucatori w ON w.id_jucator = j.invingator
+WHERE j.data_inceput_joc >= '2010-01-01'
+  AND j.data_sfarsit_joc IS NOT NULL
+  AND j.data_sfarsit_joc <  '2010-04-02'
+ORDER BY j.tip_joc, j.data_inceput_joc;
