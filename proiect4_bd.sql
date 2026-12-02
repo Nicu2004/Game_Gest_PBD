@@ -308,3 +308,8 @@ FROM (
 ) r
 WHERE loc = 1 AND jocuri_castigate > 0
 ORDER BY ordine, nume;
+
+
+SELECT * FROM v_f_jocuri_2010;
+SELECT * FROM v_g_cel_mai_bun_sah;
+SELECT * FROM v_h_cele_mai_multe_jocuri;
