@@ -96,3 +96,61 @@ INSERT INTO jocuri (id_joc, tip_joc, jucator1, jucator2, nr_partide, nr_partide_
     (22, 'sah',   9, 10, 3, 0, '2026-12-01 10:00', NULL, 0, 0);
 
 ALTER TABLE jucatori AUTO_INCREMENT = 14;
+
+
+CREATE PROCEDURE verifica_date_jucator(IN p_data_nasterii DATE, IN p_data_inscrierii DATE)
+BEGIN
+    IF p_data_nasterii > CURDATE() THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Data nasterii nu poate fi mai mare decat data curenta';
+    END IF;
+    IF p_data_inscrierii > CURDATE() THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Data inscrierii nu poate fi mai mare decat data curenta';
+    END IF;
+END 
+
+CREATE TRIGGER trg_jucatori_verifica_ins
+BEFORE INSERT ON jucatori
+FOR EACH ROW
+BEGIN
+    CALL verifica_date_jucator(NEW.data_nasterii, NEW.data_inscrierii);
+END 
+CREATE TRIGGER trg_jucatori_verifica_upd
+BEFORE UPDATE ON jucatori
+FOR EACH ROW
+BEGIN
+    CALL verifica_date_jucator(NEW.data_nasterii, NEW.data_inscrierii);
+END 
+CREATE FUNCTION calculeaza_invingator(p_jucator1 INT UNSIGNED, p_jucator2 INT UNSIGNED,
+                                      p_scor1 INT, p_scor2 INT)
+RETURNS INT UNSIGNED
+DETERMINISTIC NO SQL
+BEGIN
+    RETURN CASE
+        WHEN p_scor1 > p_scor2 THEN p_jucator1
+        WHEN p_scor2 > p_scor1 THEN p_jucator2
+        ELSE NULL                                   -- egalitate: fara invingator
+    END;
+END 
+
+CREATE TRIGGER trg_jocuri_final_upd
+BEFORE UPDATE ON jocuri
+FOR EACH ROW
+BEGIN
+    IF NEW.nr_partide_jucate = NEW.nr_partide THEN
+        SET NEW.invingator = calculeaza_invingator(NEW.jucator1, NEW.jucator2,
+                                                   NEW.scor_jucator1, NEW.scor_jucator2);
+        SET NEW.data_sfarsit_joc = COALESCE(NEW.data_sfarsit_joc, NOW());
+    END IF;
+END 
+CREATE TRIGGER trg_jocuri_final_ins
+BEFORE INSERT ON jocuri
+FOR EACH ROW
+BEGIN
+    IF NEW.nr_partide_jucate = NEW.nr_partide THEN
+        SET NEW.invingator = calculeaza_invingator(NEW.jucator1, NEW.jucator2,
+                                                   NEW.scor_jucator1, NEW.scor_jucator2);
+        SET NEW.data_sfarsit_joc = COALESCE(NEW.data_sfarsit_joc, NOW());
+    END IF;
+END 
