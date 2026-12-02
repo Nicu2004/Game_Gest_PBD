@@ -236,3 +236,30 @@ WHERE j.data_inceput_joc >= '2010-01-01'
   AND j.data_sfarsit_joc IS NOT NULL
   AND j.data_sfarsit_joc <  '2010-04-02'
 ORDER BY j.tip_joc, j.data_inceput_joc;
+-- =====================================================================
+CREATE VIEW v_g_cel_mai_bun_sah AS
+SELECT nume AS `Jucator`, jocuri_castigate AS `Jocuri castigate`,
+       partide_castigate AS `Partide castigate`, jocuri_jucate AS `Jocuri de sah jucate`
+FROM (
+    SELECT p.nume,
+           SUM(CASE WHEN v.invingator = v.id_jucator THEN 1 ELSE 0 END) AS jocuri_castigate,
+           SUM(v.partide_castigate) AS partide_castigate,
+           COUNT(*) AS jocuri_jucate,
+           RANK() OVER (ORDER BY SUM(CASE WHEN v.invingator = v.id_jucator THEN 1 ELSE 0 END) DESC,
+                                 SUM(v.partide_castigate) DESC) AS loc
+    FROM v_participari v
+    JOIN jucatori p ON p.id_jucator = v.id_jucator
+    WHERE v.tip_joc = 'sah'
+    GROUP BY p.id_jucator, p.nume
+) t
+WHERE loc = 1 AND jocuri_castigate > 0;
+CREATE VIEW v_h_cele_mai_multe_jocuri AS
+SELECT nume AS `Jucator`, nr_jocuri AS `Numar jocuri`
+FROM (
+    SELECT p.nume, COUNT(*) AS nr_jocuri,
+           RANK() OVER (ORDER BY COUNT(*) DESC) AS loc
+    FROM v_participari v
+    JOIN jucatori p ON p.id_jucator = v.id_jucator
+    GROUP BY p.id_jucator, p.nume
+) t
+WHERE loc = 1;
