@@ -97,6 +97,7 @@ INSERT INTO jocuri (id_joc, tip_joc, jucator1, jucator2, nr_partide, nr_partide_
 
 ALTER TABLE jucatori AUTO_INCREMENT = 14;
 
+DELIMITER //
 
 CREATE PROCEDURE verifica_date_jucator(IN p_data_nasterii DATE, IN p_data_inscrierii DATE)
 BEGIN
@@ -108,20 +109,20 @@ BEGIN
         SIGNAL SQLSTATE '45000'
             SET MESSAGE_TEXT = 'Data inscrierii nu poate fi mai mare decat data curenta';
     END IF;
-END 
+END//
 
 CREATE TRIGGER trg_jucatori_verifica_ins
 BEFORE INSERT ON jucatori
 FOR EACH ROW
 BEGIN
     CALL verifica_date_jucator(NEW.data_nasterii, NEW.data_inscrierii);
-END 
+END//
 CREATE TRIGGER trg_jucatori_verifica_upd
 BEFORE UPDATE ON jucatori
 FOR EACH ROW
 BEGIN
     CALL verifica_date_jucator(NEW.data_nasterii, NEW.data_inscrierii);
-END 
+END//
 CREATE FUNCTION calculeaza_invingator(p_jucator1 INT UNSIGNED, p_jucator2 INT UNSIGNED,
                                       p_scor1 INT, p_scor2 INT)
 RETURNS INT UNSIGNED
@@ -132,7 +133,7 @@ BEGIN
         WHEN p_scor2 > p_scor1 THEN p_jucator2
         ELSE NULL                                   -- egalitate: fara invingator
     END;
-END 
+END//
 
 CREATE TRIGGER trg_jocuri_final_upd
 BEFORE UPDATE ON jocuri
@@ -143,7 +144,7 @@ BEGIN
                                                    NEW.scor_jucator1, NEW.scor_jucator2);
         SET NEW.data_sfarsit_joc = COALESCE(NEW.data_sfarsit_joc, NOW());
     END IF;
-END 
+END//
 CREATE TRIGGER trg_jocuri_final_ins
 BEFORE INSERT ON jocuri
 FOR EACH ROW
@@ -153,7 +154,7 @@ BEGIN
                                                    NEW.scor_jucator1, NEW.scor_jucator2);
         SET NEW.data_sfarsit_joc = COALESCE(NEW.data_sfarsit_joc, NOW());
     END IF;
-END 
+END//
 
 CREATE PROCEDURE creeaza_joc(IN p_tip_joc    VARCHAR(20),
                              IN p_nume1      VARCHAR(30),
@@ -209,7 +210,9 @@ BEGIN
     COMMIT;
 
     SELECT v_id_joc AS id_joc;
-END |
+END//
+
+DELIMITER ;
 
 CREATE VIEW v_participari AS
 SELECT id_joc, tip_joc, jucator1 AS id_jucator, scor_jucator1 AS partide_castigate,
